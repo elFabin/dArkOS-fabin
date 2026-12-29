@@ -13,7 +13,7 @@ else
 	if [[ "$CHIPSET" = "rk3326" ]]; then
 	  ext="-rk3326"
 	else
-	  ext=""
+	  ext="-rk3566"
 	fi
 	sudo cp -R Arkbuild/home/ark/${CHIPSET}_core_builds/flycastsa-64/flycast${ext} Arkbuild/opt/flycastsa/flycast
 	if [ -f "Arkbuild_package_cache/${CHIPSET}/flycastsa.tar.gz" ]; then
