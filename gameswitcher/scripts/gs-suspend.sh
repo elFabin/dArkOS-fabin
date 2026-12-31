@@ -12,7 +12,7 @@
 # shellcheck disable=SC1090
 . "${GS_COMMON:-/usr/local/bin/gs-common.sh}"
 
-# Mashing the power button must not queue up two snapshots.
+# Mashing the hotkey must not queue up two snapshots.
 [ -e "${GS_SWITCH}" ] && exit 0
 
 gs_session_read || exit 1

@@ -152,8 +152,8 @@ is_shim() {
 # just mid-game or via Options.  That path turned out to have no reliable
 # fix (ES only releases its renderer cleanly on its own launch code path --
 # see Game Switcher.sh's header comment) and was dropped.  Clean up any
-# leftover install from an older version unconditionally, regardless of
-# GS_TRIGGER, the same way gs-uninstall.sh already does.
+# leftover install from an older version unconditionally, the same way
+# gs-uninstall.sh already does.
 cleanup_idle_hotkey() {
   if [ -e "${IDLE_UNIT}" ]; then
     [ -z "${ROOT}" ] && ${SUDO} systemctl disable --now gs-hotkeyd-idle >/dev/null 2>&1
