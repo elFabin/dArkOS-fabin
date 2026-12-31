@@ -54,6 +54,7 @@ and is independently useful while iterating):
 ./test/shim_case.sh "$(pwd)"       # gs-shim.sh's switch loop, ES freeze, escalation safety
 ./test/install_case.sh "$(pwd)"    # scripts/gs-install.sh / gs-uninstall.sh round-trip on a --root staging tree
 ./test/hotkey_case.sh "$(pwd)"     # gs-hotkeyd.py's TapDetector state machine
+./test/png_case.sh "$(pwd)"        # src/png.h's decoder against generated fixtures
 ```
 All of it runs against stubs (`sudo`, `systemctl`, `pgrep`, RetroArch itself)
 on PATH — nothing here talks to real hardware. `test/run_tests.sh` is the
@@ -86,10 +87,9 @@ included), the switch marker (`/dev/shm/gs_switch`), the ES
 freeze/resume/watchdog trio, and `gs_log`/`gs_fix_perm`.
 
 **The three ways in:**
-- **Mid-game Fn tap or power-button short-press** → `gs-hotkeyd.py` (a
-  per-game watcher `gs-shim.sh` starts/stops for the life of a session,
-  matching by evdev capability rather than device name) or `pause.sh.gs`
-  (only installed if `GS_TRIGGER` includes `power`) → `gs-suspend.sh`
+- **Mid-game Fn tap** → `gs-hotkeyd.py` (a per-game watcher `gs-shim.sh`
+  starts/stops for the life of a session, matching by evdev capability
+  rather than device name) → `gs-suspend.sh`
   (screenshots the live frame over RetroArch's network-command port,
   renames the PNG straight into `thumbs/` — no `ffmpeg` conversion step;
   the carousel decodes PNG itself, see `src/png.h` — sends `QUIT` twice,
@@ -110,10 +110,13 @@ freeze/resume/watchdog trio, and `gs_log`/`gs_fix_perm`.
   summary of `gs-doctor.sh`'s full report).
 
 **Settings** (`config/gameswitcher.conf`, shipped once, never overwritten
-by a reinstall): `GS_TRIGGER` (`fn`/`power`/`both`), `GS_HOTKEY_CODE`/`GS_HOTKEY_DEVICE`,
+by a reinstall): `GS_HOTKEY_CODE`/`GS_HOTKEY_DEVICE`,
 `GS_SHOW_SPLASH`, `GS_QUIT_TIMEOUT`, `GS_SHOT_TIMEOUT`, `GS_MAX_RECENTS`,
 `GS_RA_PORT`, `GS_TEARDOWN_MS`, `GS_DEBUG` (timestamped log to
 `~/.config/gameswitcher/gameswitcher.log`).
+
+`src/font.h` is generated, not hand-written — regenerate it with
+`tools/genfont.py` rather than editing it directly.
 
 ## Hard-won invariants (don't relitigate these)
 
@@ -153,8 +156,8 @@ by a reinstall): `GS_TRIGGER` (`fn`/`power`/`both`), `GS_HOTKEY_CODE`/`GS_HOTKEY
   *inside* the shim (which is exactly where this ran), the loop was seeing
   itself and could never go false — every switch silently paid its full 2s
   cap. `gs_ra_running` is still correct for callers outside the shim
-  (`pause.sh.gs`, `gs-doctor.sh`), where "a shim session is up" is exactly
-  what they want to know — just never call it from inside `gs-shim.sh`.
+  (`gs-doctor.sh`), where "a shim session is up" is exactly what they want
+  to know — just never call it from inside `gs-shim.sh`.
 - **`nc -u -w1` blocks for its full timeout against a port that's actually
   listening** — it only returns instantly when nothing is listening (the
   kernel answers with ICMP port-unreachable), which is exactly the case
@@ -232,3 +235,18 @@ were already tried and specifically disproved on real hardware.
    catch the same class of gap early (`make check` only exercises files
    under `gameswitcher/`, not `build_gameswitcher.sh` at the repo root, so
    that one needs eyeballing by hand after any move).
+6. **Power-button trigger removed.** `GS_TRIGGER` (`fn`/`power`/`both`) and
+   `scripts/pause.sh.gs` — which had replaced the system's
+   `/usr/local/bin/pause.sh`, backing the original up as `pause.sh.gs-orig`,
+   whenever the setting included `power` — were deleted outright (commit
+   `d7c736a`). Fn is now the only mid-game way into the carousel; the power
+   button is deliberately left alone, a short press just suspends like
+   stock dArkOS. One knock-on: the switcher no longer takes over *any*
+   shared system file, so the Quick Mode conflict documented below is now
+   purely about the RetroArch config keys both installers rewrite —
+   `gs-install.sh`'s preflight still refuses to install over an enabled
+   Quick Mode for that reason, with its message narrowed to drop the
+   pause.sh half. The removal commit itself missed `build_gameswitcher.sh`
+   at the repo root, which kept copying the now-deleted `pause.sh.gs` and
+   would have failed the image build — the same class of gap as item 5
+   above, and for the same reason (`make check` doesn't cover that script).
